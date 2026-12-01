@@ -1,15 +1,19 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { completeDailyMission, completeQuiz } from '@/app/actions/progress'
+import { signOut } from '@/lib/auth-client'
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Award, Bell, BookOpen, BriefcaseBusiness,
   Check, ChevronDown, ChevronRight, CircleHelp, Clock3, Compass, Crown, Flame,
-  HeartHandshake, Home, MapPin, Menu, MessageCircle, Plus, Search, Shield,
+  HeartHandshake, Home, LogOut, MapPin, Menu, MessageCircle, Plus, Search, Shield,
   ShieldCheck, Sparkles, Star, Target, Trophy, UserRound, Users, Wallet,
   Waves, X, Zap,
 } from 'lucide-react'
 
 type Member = { name: string; handle: string; role: string; state: string; city: string; xp: string; initials: string; color: string }
+type CompletedQuiz = { id: string; score: number }
 
 const members: Member[] = [
   { name: 'Mariana Costa', handle: '@marianacosta', role: 'SVAA · GPP', state: 'SP', city: 'São Paulo', xp: '18.420', initials: 'MC', color: 'rose' },
@@ -43,7 +47,7 @@ function Avatar({ member, size = 'normal' }: { member: Pick<Member, 'initials' |
   return <div className={`avatar avatar-${member.color} avatar-${size}`} aria-hidden="true">{member.initials}</div>
 }
 
-function Sidebar({ active, setActive, open, close, missionCompleted }: { active: string; setActive: (id: string) => void; open: boolean; close: () => void; missionCompleted: boolean }) {
+function Sidebar({ active, setActive, open, close, missionCompleted, userName, initials }: { active: string; setActive: (id: string) => void; open: boolean; close: () => void; missionCompleted: boolean; userName: string; initials: string }) {
   return <>
     {open && <button className="mobile-scrim" aria-label="Fechar menu" onClick={close} />}
     <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
@@ -61,50 +65,54 @@ function Sidebar({ active, setActive, open, close, missionCompleted }: { active:
       <div className="side-label side-label-spaced">SUA JORNADA</div>
       <div className="journey-card">
         <div className="journey-icon"><Target size={17} /></div>
-        <div><b>Missões diárias</b><span>{missionCompleted ? '3' : '2'} de 3 concluídas</span></div>
+        <div><b>Missão diária</b><span>{missionCompleted ? '1 de 1 concluída' : '0 de 1 concluída'}</span></div>
         <ChevronRight size={15} className="journey-arrow" />
-        <div className="mini-progress"><span style={{ width: missionCompleted ? '100%' : '66%' }} /></div>
+        <div className="mini-progress"><span style={{ width: missionCompleted ? '100%' : '0%' }} /></div>
       </div>
       <div className="sidebar-bottom">
         <div className="help-link"><CircleHelp size={17} /><span>Central de ajuda</span></div>
-        <div className="sidebar-user"><div className="user-mini">VO</div><div className="user-mini-info"><b>Você Silva</b><span>Membro desde 2024</span></div><ChevronDown size={15} /></div>
+        <div className="sidebar-user"><div className="user-mini">{initials}</div><div className="user-mini-info"><b>{userName}</b><span>Conta individual</span></div><ChevronDown size={15} /></div>
       </div>
     </aside>
   </>
 }
 
-function Header({ onMenu }: { onMenu: () => void }) {
+function Header({ onMenu, initials, onSignOut, signingOut, signOutError }: { onMenu: () => void; initials: string; onSignOut: () => void; signingOut: boolean; signOutError: string }) {
   return <header className="topbar">
     <button className="mobile-menu" aria-label="Abrir menu" onClick={onMenu}><Menu size={20} /></button>
     <div className="breadcrumb">Início <ChevronRight size={14} /> <b>Visão geral</b></div>
     <div className="top-actions">
       <div className="online-pill"><span /> Comunidade ativa</div>
       <button className="icon-button notification-button" aria-label="Notificações"><Bell size={18} /><i /></button>
-      <div className="top-avatar">VO</div>
+      <button className="icon-button logout-button" type="button" aria-label={signingOut ? 'Saindo da conta' : 'Sair da conta'} title="Sair da conta" onClick={onSignOut} disabled={signingOut}><LogOut size={17} /></button>
+      <div className="top-avatar">{initials}</div>
+      {signOutError && <span className="progress-error" role="alert">{signOutError}</span>}
     </div>
   </header>
 }
 
-function Welcome() {
+function Welcome({ name }: { name: string }) {
   return <section className="welcome-row" id="overview">
-    <div><div className="eyebrow"><Sparkles size={14} /> QUARTA-FEIRA, 18 DE JUNHO</div><h1>Bom dia, Você <span className="wave-hand">✦</span></h1><p>Seu próximo nível está mais perto do que você imagina.</p></div>
+    <div><div className="eyebrow"><Sparkles size={14} /> QUARTA-FEIRA, 18 DE JUNHO</div><h1>Bom dia, {name} <span className="wave-hand">✦</span></h1><p>Seu próximo nível está mais perto do que você imagina.</p></div>
     <div className="welcome-streak"><div className="streak-icon"><Flame size={19} fill="currentColor" /></div><div><strong>7 dias</strong><span>de sequência</span></div><div className="streak-dots"><i /><i /><i /><i /><i /><i /><i className="dot-today" /></div></div>
   </section>
 }
 
 function ProgressCard({ xpTotal }: { xpTotal: number }) {
-  const xpProgress = Math.min(100, (xpTotal / 8000) * 100)
-  const xpRemaining = Math.max(0, 8000 - xpTotal)
+  const level = Math.floor(xpTotal / 1000) + 1
+  const nextLevelXp = level * 1000
+  const xpProgress = Math.floor((xpTotal % 1000) / 10)
+  const xpRemaining = nextLevelXp - xpTotal
   const formattedXp = xpTotal.toLocaleString('pt-BR')
   return <section className="progress-card" id="profile">
     <div className="progress-glow" />
     <div className="progress-main">
       <div className="level-label"><span className="level-gem"><Zap size={13} fill="currentColor" /></span> SUA JORNADA</div>
-      <div className="level-title"><h2>Nível 24</h2><Badge tone="gold">OURO</Badge></div>
+      <div className="level-title"><h2>Nível {level}</h2><Badge tone={level >= 5 ? 'gold' : 'mint'}>{level >= 5 ? 'OURO' : 'EM PROGRESSO'}</Badge></div>
       <p className="progress-subtitle">Guardião em ascensão</p>
-      <div className="xp-row"><span>{formattedXp} XP</span><span>Próximo nível <b>8.000 XP</b></span></div>
+      <div className="xp-row"><span>{formattedXp} XP</span><span>Próximo nível <b>{nextLevelXp.toLocaleString('pt-BR')} XP</b></span></div>
       <div className="xp-bar" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuenow={Math.round(xpProgress)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${xpProgress}%` }} /></div>
-      <div className="xp-foot"><span>{xpRemaining.toLocaleString('pt-BR')} XP para o nível 25</span><span>{Math.round(xpProgress)}%</span></div>
+      <div className="xp-foot"><span>{xpRemaining.toLocaleString('pt-BR')} XP para o nível {level + 1}</span><span>{xpProgress}%</span></div>
     </div>
     <div className="progress-divider" />
     <div className="progress-stats">
@@ -246,47 +254,56 @@ const quizzes: Quiz[] = [
   },
 ]
 
-function MissionsCard({ completed, onComplete }: { completed: boolean; onComplete: () => void }) {
+function MissionsCard({ completed, pending, error, onComplete }: { completed: boolean; pending: boolean; error: string; onComplete: () => void }) {
   return <section className="card missions-card" id="missions">
-    <div className="card-heading compact-heading"><div><div className="section-kicker"><Target size={15} /> SUA JORNADA</div><h2>Missões do dia</h2></div><a className="round-arrow" href="#quizzes" aria-label="Ver quizzes e missões"><ArrowRight size={16} /></a></div>
+    <div className="card-heading compact-heading"><div><div className="section-kicker"><Target size={15} /> SUA JORNADA</div><h2>Missão do dia</h2></div><a className="round-arrow" href="#quizzes" aria-label="Ver quizzes e missões"><ArrowRight size={16} /></a></div>
     <div className="mission-list">
-      <div className="mission-item mission-done"><div className="mission-check"><ShieldCheck size={16} /></div><div className="mission-copy"><b>Complete seu perfil</b><span>Perfil completo</span></div><Badge tone="mint">+50 XP</Badge></div>
-      <div className="mission-item mission-done"><div className="mission-check"><Users size={16} /></div><div className="mission-copy"><b>Conecte-se com 1 aliado</b><span>Concluída hoje</span></div><Badge tone="mint">+30 XP</Badge></div>
-      <div className="mission-item"><div className={completed ? 'mission-check' : 'mission-pending'}>{completed ? <Check size={16} /> : <MessageCircle size={16} />}</div><div className="mission-copy"><b>Compartilhe conhecimento</b><span>{completed ? 'Concluída nesta sessão' : 'Interaja na comunidade'}</span></div>{completed ? <Badge tone="mint">Concluída</Badge> : <button className="mission-claim" onClick={onComplete}>Concluir · +40 XP</button>}</div>
+      <div className="mission-item"><div className={completed ? 'mission-check' : 'mission-pending'}>{completed ? <Check size={16} /> : <MessageCircle size={16} />}</div><div className="mission-copy"><b>Compartilhe conhecimento</b><span>{completed ? 'Concluída hoje' : 'Interaja na comunidade'}</span></div>{completed ? <Badge tone="mint">Concluída</Badge> : <button className="mission-claim" onClick={onComplete} disabled={pending}>{pending ? 'Salvando…' : 'Concluir · +40 XP'}</button>}</div>
     </div>
-    <div className="mission-bottom"><span>{completed ? '3' : '2'} de 3 missões concluídas</span><div className="mission-progress"><span style={{ width: completed ? '100%' : '66%' }} /></div></div>
+    <div className="mission-bottom"><span>{completed ? '1 de 1 concluída' : '0 de 1 concluída'}</span><div className="mission-progress"><span style={{ width: completed ? '100%' : '0%' }} /></div></div>
+    {error && <p className="progress-error" role="alert">{error}</p>}
   </section>
 }
 
-function QuizzesSection({ onEarnXp }: { onEarnXp: (xp: number) => void }) {
+function QuizzesSection({ initialCompletedQuizzes, onProgressChange }: { initialCompletedQuizzes: CompletedQuiz[]; onProgressChange: (xpTotal: number) => void }) {
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
-  const [score, setScore] = useState(0)
-  const [result, setResult] = useState<number | null>(null)
-  const [completedIds, setCompletedIds] = useState<string[]>([])
+  const [answers, setAnswers] = useState<number[]>([])
+  const [result, setResult] = useState<{ score: number; earnedXp: number; alreadyCompleted: boolean } | null>(null)
+  const [completedIds, setCompletedIds] = useState<string[]>(() => initialCompletedQuizzes.map((quiz) => quiz.id))
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
   const activeQuiz = quizzes.find((quiz) => quiz.id === activeQuizId)
 
   function startQuiz(quizId: string) {
     setActiveQuizId(quizId)
     setQuestionIndex(0)
     setSelectedOption(null)
-    setScore(0)
+    setAnswers([])
     setResult(null)
+    setError('')
   }
 
-  function answerNext() {
-    if (!activeQuiz || selectedOption === null) return
-    const nextScore = score + (selectedOption === activeQuiz.questions[questionIndex].correct ? 1 : 0)
-    setScore(nextScore)
+  async function answerNext() {
+    if (!activeQuiz || selectedOption === null || pending) return
+    const nextAnswers = [...answers, selectedOption]
     if (questionIndex === activeQuiz.questions.length - 1) {
-      setResult(nextScore)
-      if (!completedIds.includes(activeQuiz.id)) {
-        setCompletedIds((ids) => [...ids, activeQuiz.id])
-        onEarnXp(nextScore * 5)
+      setPending(true)
+      setError('')
+      try {
+        const saved = await completeQuiz(activeQuiz.id, nextAnswers)
+        setResult({ score: saved.score, earnedXp: saved.earnedXp, alreadyCompleted: saved.alreadyCompleted })
+        setCompletedIds((ids) => ids.includes(activeQuiz.id) ? ids : [...ids, activeQuiz.id])
+        onProgressChange(saved.xpTotal)
+      } catch {
+        setError('Não foi possível salvar seu resultado. Tente novamente.')
+      } finally {
+        setPending(false)
       }
       return
     }
+    setAnswers(nextAnswers)
     setQuestionIndex((index) => index + 1)
     setSelectedOption(null)
   }
@@ -304,10 +321,11 @@ function QuizzesSection({ onEarnXp }: { onEarnXp: (xp: number) => void }) {
         <div className="quiz-progress" role="progressbar" aria-label="Progresso do quiz" aria-valuenow={questionIndex + 1} aria-valuemin={0} aria-valuemax={activeQuiz.questions.length}><span style={{ width: `${((questionIndex + 1) / activeQuiz.questions.length) * 100}%` }} /></div>
         <h4 className="quiz-question">{activeQuiz.questions[questionIndex].prompt}</h4>
         <div className="quiz-options">{activeQuiz.questions[questionIndex].options.map((option, index) => <button key={option} className={`quiz-option ${selectedOption === index ? 'quiz-option-selected' : ''}`} aria-pressed={selectedOption === index} onClick={() => setSelectedOption(index)}><span className="quiz-option-letter">{String.fromCharCode(65 + index)}</span><span>{option}</span></button>)}</div>
-        <div className="quiz-session-footer"><span>Uma resposta por pergunta</span><button className="quiz-start" disabled={selectedOption === null} onClick={answerNext}>{questionIndex === activeQuiz.questions.length - 1 ? 'Finalizar quiz' : 'Próxima pergunta'} <ArrowRight size={15} /></button></div>
-      </> : <div className="quiz-result"><div className="quiz-result-icon"><Trophy size={26} /></div><h4>{result} de {activeQuiz.questions.length} respostas corretas</h4><p>{completedIds.includes(activeQuiz.id) ? 'Você concluiu este quiz nesta sessão.' : `Você ganhou ${result * 5} XP nesta sessão.`}</p><button className="quiz-start" onClick={() => setActiveQuizId(null)}>Voltar aos quizzes <ArrowRight size={15} /></button></div>}
+        <div className="quiz-session-footer"><span>Uma resposta por pergunta</span><button className="quiz-start" disabled={selectedOption === null || pending} onClick={answerNext}>{pending ? 'Salvando…' : questionIndex === activeQuiz.questions.length - 1 ? 'Finalizar quiz' : 'Próxima pergunta'} <ArrowRight size={15} /></button></div>
+        {error && <p className="progress-error" role="alert">{error}</p>}
+      </> : <div className="quiz-result"><div className="quiz-result-icon"><Trophy size={26} /></div><h4>{result.score} de {activeQuiz.questions.length} respostas corretas</h4><p>{result.alreadyCompleted ? 'Este resultado já estava salvo na sua conta.' : `Você ganhou ${result.earnedXp} XP na sua conta.`}</p><button className="quiz-start" onClick={() => setActiveQuizId(null)}>Voltar aos quizzes <ArrowRight size={15} /></button></div>}
     </div>}
-    <div className="quiz-demo-note">Seu progresso e XP são demonstrativos e ficam disponíveis apenas nesta sessão.</div>
+    <div className="quiz-demo-note">Seu XP e seus resultados ficam salvos no seu perfil individual.</div>
   </section>
 }
 
@@ -329,10 +347,10 @@ function OpportunityCard() {
   </section>
 }
 
-function WalletCard() {
+function WalletCard({ userName, initials }: { userName: string; initials: string }) {
   return <section className="wallet-card" id="wallet">
     <div className="wallet-heading"><div><div className="wallet-overline"><Shield size={13} /> AQUAPRO ID</div><h3>Carteira digital</h3></div><button className="wallet-menu" aria-label="Opções da carteira">···</button></div>
-    <div className="wallet-person"><div className="wallet-avatar">VO</div><div><b>Você Silva</b><span>Membro profissional</span></div><Badge tone="mint">ATIVO</Badge></div>
+    <div className="wallet-person"><div className="wallet-avatar">{initials}</div><div><b>{userName}</b><span>Membro profissional</span></div><Badge tone="mint">ATIVO</Badge></div>
     <div className="wallet-qualifications"><span>SVAA</span><span>GPP</span><span>INSTR</span><span className="wallet-state">SP</span></div>
     <div className="wallet-bottom"><div><span>ID DO MEMBRO</span><b>#BR-048219</b><span className="wallet-stars" aria-label="5 de 5 estrelas"><Star /><Star /><Star /><Star /><Star /></span></div><div className="qr-pattern" role="img" aria-label="Código visual de demonstração, não utilizável para verificação"><div className="qr-inner"><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></div></div>
     <div className="wallet-foot"><span><ShieldCheck size={13} /> Credencial demonstrativa</span><button aria-label="Compartilhar carteira"><ArrowRight size={15} /></button></div>
@@ -362,24 +380,72 @@ function ProfileCard() {
   </section>
 }
 
-function Dashboard() {
+type GuardianDashboardProps = {
+  userName: string
+  initialXp: number
+  initialMissionCompleted: boolean
+  initialCompletedQuizzes: CompletedQuiz[]
+}
+
+function Dashboard({ userName, initialXp, initialMissionCompleted, initialCompletedQuizzes }: GuardianDashboardProps) {
+  const router = useRouter()
   const [active, setActive] = useState('overview')
   const [menuOpen, setMenuOpen] = useState(false)
-  const [missionCompleted, setMissionCompleted] = useState(false)
-  const [xpTotal, setXpTotal] = useState(7240)
+  const [missionCompleted, setMissionCompleted] = useState(initialMissionCompleted)
+  const [missionPending, setMissionPending] = useState(false)
+  const [missionError, setMissionError] = useState('')
+  const [xpTotal, setXpTotal] = useState(initialXp)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+  const initials = userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+
+  async function handleMissionComplete() {
+    if (missionPending || missionCompleted) return
+    setMissionPending(true)
+    setMissionError('')
+    try {
+      const progress = await completeDailyMission()
+      setMissionCompleted(progress.missionCompleted)
+      setXpTotal(progress.xpTotal)
+    } catch {
+      setMissionError('Não foi possível salvar sua missão. Tente novamente.')
+    } finally {
+      setMissionPending(false)
+    }
+  }
+
+  async function handleSignOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    setSignOutError('')
+    try {
+      const result = await signOut()
+      if (result.error) {
+        setSignOutError('Não foi possível sair da conta. Tente novamente.')
+        return
+      }
+      router.replace('/sign-in')
+      router.refresh()
+    } catch {
+      setSignOutError('Não foi possível sair da conta. Tente novamente.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
   return <div className="app-shell">
-    <Sidebar active={active} setActive={setActive} open={menuOpen} close={() => setMenuOpen(false)} missionCompleted={missionCompleted} />
-    <main className="main-area"><Header onMenu={() => setMenuOpen(true)} /><div className="dashboard-content">
-      <Welcome />
+    <Sidebar active={active} setActive={setActive} open={menuOpen} close={() => setMenuOpen(false)} missionCompleted={missionCompleted} userName={userName} initials={initials} />
+    <main className="main-area"><Header onMenu={() => setMenuOpen(true)} initials={initials} onSignOut={handleSignOut} signingOut={signingOut} signOutError={signOutError} /><div className="dashboard-content">
+      <Welcome name={userName.trim().split(/\s+/)[0] || 'Você'} />
       <ProgressCard xpTotal={xpTotal} />
-      <div className="primary-grid"><RankingCard xpTotal={xpTotal} /><div className="right-stack"><SupportCard /><MissionsCard completed={missionCompleted} onComplete={() => { setMissionCompleted(true); setXpTotal((total) => total + 40) }} /></div></div>
-      <div className="secondary-grid"><OpportunityCard /><div className="right-stack"><WalletCard /><ProfileCard /><BadgesCard /></div></div>
-      <QuizzesSection onEarnXp={(earnedXp) => setXpTotal((total) => total + earnedXp)} />
+      <div className="primary-grid"><RankingCard xpTotal={xpTotal} /><div className="right-stack"><SupportCard /><MissionsCard completed={missionCompleted} pending={missionPending} error={missionError} onComplete={handleMissionComplete} /></div></div>
+      <div className="secondary-grid"><OpportunityCard /><div className="right-stack"><WalletCard userName={userName} initials={initials} /><ProfileCard /><BadgesCard /></div></div>
+      <QuizzesSection initialCompletedQuizzes={initialCompletedQuizzes} onProgressChange={setXpTotal} />
       <footer className="page-footer"><span>© 2026 AquaPro Comunidade</span><span>Uma rede para proteger vidas. <ShieldCheck size={13} /></span><a href="#help">Privacidade e suporte</a></footer>
     </div></main>
   </div>
 }
 
-export default function GuardianDashboard() {
-  return <Dashboard />
+export default function GuardianDashboard(props: GuardianDashboardProps) {
+  return <Dashboard {...props} />
 }

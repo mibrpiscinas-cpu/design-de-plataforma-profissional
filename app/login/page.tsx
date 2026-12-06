@@ -1,20 +1,16 @@
-import { BrandShowcase } from '@/components/mission/brand-showcase'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { auth } from '@/lib/auth'
+import { AuthShell } from '@/components/mission/auth-shell'
 import { LoginCard } from '@/components/mission/login-card'
-import { LegalFooter } from '@/components/mission/legal-footer'
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (session?.user) redirect('/')
+
   return (
-    <main className="flex min-h-dvh flex-col lg:flex-row">
-      <section className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10">
-        <div className="lg:hidden">
-          <BrandShowcase compact />
-        </div>
-        <LoginCard />
-        <LegalFooter />
-      </section>
-      <section aria-hidden="true" className="hidden flex-1 items-center justify-center lg:flex">
-        <BrandShowcase />
-      </section>
-    </main>
+    <AuthShell>
+      <LoginCard mode="sign-in" />
+    </AuthShell>
   )
 }

@@ -4,7 +4,7 @@ export function BrandShowcase({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <div className="flex items-center gap-2">
-        <Image src="/images/sind-svaa-logo-v2.png" alt="" width={40} height={40} className="size-10 mix-blend-lighten" />
+        <Image src="/images/sind-svaa-logo-v3.png" alt="" width={40} height={40} className="size-10 mix-blend-lighten" />
         <span className="text-2xl font-bold tracking-tight lowercase">missão</span>
       </div>
     )

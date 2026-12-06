@@ -6,8 +6,22 @@ import {
   ChevronDown, ChevronRight, CircleHelp, Clock3, Compass, Crown, Flame,
   HeartHandshake, Home, MapPin, Menu, MessageCircle, Plus, Search, Shield,
   ShieldCheck, Sparkles, Star, Target, Trophy, UserRound, Users, Wallet,
-  Waves, X, Zap,
+  Waves, X, Zap, LogOut,
 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { authClient } from '@/lib/auth-client'
+
+type SessionUser = { name: string; email: string }
+
+function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] || 'Você'
+}
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? 'VO').slice(0, 2)
+  return letters.toUpperCase()
+}
 
 type Member = { name: string; handle: string; role: string; state: string; city: string; xp: string; initials: string; color: string }
 
@@ -42,7 +56,15 @@ function Avatar({ member, size = 'normal' }: { member: Pick<Member, 'initials' |
   return <div className={`avatar avatar-${member.color} avatar-${size}`} aria-hidden="true">{member.initials}</div>
 }
 
-function Sidebar({ active, setActive, open, close }: { active: string; setActive: (id: string) => void; open: boolean; close: () => void }) {
+function Sidebar({ active, setActive, open, close, user }: { active: string; setActive: (id: string) => void; open: boolean; close: () => void; user: SessionUser }) {
+  const router = useRouter()
+  const [signingOut, setSigningOut] = useState(false)
+  async function handleSignOut() {
+    setSigningOut(true)
+    await authClient.signOut()
+    router.push('/login')
+    router.refresh()
+  }
   return <>
     {open && <button className="mobile-scrim" aria-label="Fechar menu" onClick={close} />}
     <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
@@ -66,27 +88,27 @@ function Sidebar({ active, setActive, open, close }: { active: string; setActive
       </div>
       <div className="sidebar-bottom">
         <div className="help-link"><CircleHelp size={17} /><span>Central de ajuda</span></div>
-        <div className="sidebar-user"><div className="user-mini">VO</div><div className="user-mini-info"><b>Você Silva</b><span>Membro desde 2024</span></div><ChevronDown size={15} /></div>
+        <div className="sidebar-user"><div className="user-mini">{initialsOf(user.name)}</div><div className="user-mini-info"><b>{user.name}</b><span>{user.email}</span></div><button type="button" className="sign-out-button" onClick={handleSignOut} disabled={signingOut} aria-label="Sair da conta" title="Sair"><LogOut size={15} /></button></div>
       </div>
     </aside>
   </>
 }
 
-function Header({ onMenu }: { onMenu: () => void }) {
+function Header({ onMenu, user }: { onMenu: () => void; user: SessionUser }) {
   return <header className="topbar">
     <button className="mobile-menu" aria-label="Abrir menu" onClick={onMenu}><Menu size={20} /></button>
     <div className="breadcrumb">Início <ChevronRight size={14} /> <b>Visão geral</b></div>
     <div className="top-actions">
       <div className="online-pill"><span /> Comunidade ativa</div>
       <button className="icon-button notification-button" aria-label="Notificações"><Bell size={18} /><i /></button>
-      <div className="top-avatar">VO</div>
+      <div className="top-avatar" title={user.email}>{initialsOf(user.name)}</div>
     </div>
   </header>
 }
 
-function Welcome() {
+function Welcome({ name }: { name: string }) {
   return <section className="welcome-row" id="overview">
-    <div><div className="eyebrow"><Sparkles size={14} /> QUARTA-FEIRA, 18 DE JUNHO</div><h1>Bom dia, Você <span className="wave-hand">✦</span></h1><p>Seu próximo nível está mais perto do que você imagina.</p></div>
+    <div><div className="eyebrow"><Sparkles size={14} /> QUARTA-FEIRA, 18 DE JUNHO</div><h1>Bom dia, {name} <span className="wave-hand">✦</span></h1><p>Seu próximo nível está mais perto do que você imagina.</p></div>
     <div className="welcome-streak"><div className="streak-icon"><Flame size={19} fill="currentColor" /></div><div><strong>7 dias</strong><span>de sequência</span></div><div className="streak-dots"><i /><i /><i /><i /><i /><i /><i className="dot-today" /></div></div>
   </section>
 }
@@ -224,13 +246,13 @@ function ProfileCard() {
   </section>
 }
 
-function Dashboard() {
+function Dashboard({ user }: { user: SessionUser }) {
   const [active, setActive] = useState('overview')
   const [menuOpen, setMenuOpen] = useState(false)
   return <div className="app-shell">
-    <Sidebar active={active} setActive={setActive} open={menuOpen} close={() => setMenuOpen(false)} />
-    <main className="main-area"><Header onMenu={() => setMenuOpen(true)} /><div className="dashboard-content">
-      <Welcome />
+    <Sidebar active={active} setActive={setActive} open={menuOpen} close={() => setMenuOpen(false)} user={user} />
+    <main className="main-area"><Header onMenu={() => setMenuOpen(true)} user={user} /><div className="dashboard-content">
+      <Welcome name={firstName(user.name)} />
       <ProgressCard />
       <div className="primary-grid"><RankingCard /><div className="right-stack"><SupportCard /><MissionsCard /></div></div>
       <div className="secondary-grid"><OpportunityCard /><div className="right-stack"><WalletCard /><ProfileCard /><BadgesCard /></div></div>
@@ -239,6 +261,6 @@ function Dashboard() {
   </div>
 }
 
-export default function GuardianDashboard() {
-  return <Dashboard />
+export default function GuardianDashboard({ user }: { user: SessionUser }) {
+  return <Dashboard user={user} />
 }

@@ -5,6 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-mission-bg: #0d0d0d;
+  --color-mission-card: #161616;
+  --color-mission-card-border: #262626;
+  --color-mission-field: #242426;
+  --color-mission-field-border: #323236;
+  --color-mission-gold: #fbbf24;
+  --color-mission-gold-hover: #f5a70b;
+  --color-mission-ink: #111111;
+  --color-mission-text: #ffffff;
+  --color-mission-muted: #8e8e93;
+  --font-mission: var(--font-mission-sans), system-ui, sans-serif;
+  --font-mission-display: var(--font-mission-condensed), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -85,12 +97,14 @@
   --muted-blue: #72839a;
 }
 
+@layer base {
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
+}
 
 .app-shell { min-height: 100vh; }
 .sidebar { width: 242px; height: 100vh; position: fixed; inset: 0 auto 0 0; z-index: 30; background: #fff; border-right: 1px solid #e9edf2; padding: 23px 15px 13px; display: flex; flex-direction: column; }
@@ -124,6 +138,11 @@ a { color: inherit; text-decoration: none; }
 .user-mini-info b { font-size: 10px; }
 .user-mini-info span { font-size: 9px; color: #8c9aab; }
 .sidebar-user > svg { color: #8290a1; }
+.sign-out-button { margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; color: #8290a1; cursor: pointer; transition: background .15s, color .15s; }
+.sign-out-button:hover { background: #eff2f5; color: #1c2b3f; }
+.sign-out-button:disabled { opacity: .5; cursor: wait; }
+.user-mini-info { min-width: 0; }
+.user-mini-info b, .user-mini-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main-area { margin-left: 242px; min-height: 100vh; }
 .topbar { height: 66px; position: sticky; top: 0; z-index: 20; background: rgb(255 255 255 / 92%); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: space-between; padding: 0 37px; border-bottom: 1px solid #e9edf2; }
 .breadcrumb { display: flex; align-items: center; gap: 9px; color: #8998a8; font-size: 11px; }
